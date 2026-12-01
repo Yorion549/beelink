@@ -8,6 +8,14 @@ from folium.plugins import Fullscreen
 
 from src.mock_data import ALMATY_CENTER
 
+# Connected / isolated / new / candidate
+COLOR_CORE = "#0F766E"
+FILL_CORE = "#5EEAD4"
+COLOR_ISO = "#BE123C"
+FILL_ISO = "#FDA4AF"
+COLOR_NEW = "#CA8A04"
+COLOR_EDGE = "#64748B"
+
 
 def build_map(
     zones: list[dict],
@@ -21,24 +29,32 @@ def build_map(
     m = folium.Map(
         location=list(ALMATY_CENTER),
         zoom_start=12,
-        tiles="OpenStreetMap",
+        tiles=None,
         control_scale=True,
+        prefer_canvas=True,
     )
+    folium.TileLayer(
+        tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        name="OpenStreetMap",
+        max_zoom=19,
+        control=False,
+    ).add_to(m)
     Fullscreen().add_to(m)
 
     isolated = set(metrics.get("isolated_ids", []))
     chosen_ids = {c["id"] for c in new_beds}
 
     existing_layer = folium.FeatureGroup(name="Зелёные зоны", show=True)
-    isolated_layer = folium.FeatureGroup(name="Изолированные зоны", show=True)
+    isolated_layer = folium.FeatureGroup(name="Изолированные", show=True)
     new_layer = folium.FeatureGroup(name="Новые цветники", show=True)
     cand_layer = folium.FeatureGroup(name="Рекомендации", show=True)
-    corridor_layer = folium.FeatureGroup(name="Коридоры (модель)", show=True)
+    corridor_layer = folium.FeatureGroup(name="Коридоры", show=True)
 
     for z in zones:
         is_iso = z["id"] in isolated
-        color = "#c45c26" if is_iso else "#2f6b3a"
-        fill = "#e8a87c" if is_iso else "#7cb083"
+        color = COLOR_ISO if is_iso else COLOR_CORE
+        fill = FILL_ISO if is_iso else FILL_CORE
         layer = isolated_layer if is_iso else existing_layer
         folium.GeoJson(
             z["geometry"].__geo_interface__,
@@ -46,7 +62,7 @@ def build_map(
                 "color": color,
                 "weight": 2,
                 "fillColor": fill,
-                "fillOpacity": 0.45,
+                "fillOpacity": 0.42,
             },
             tooltip=folium.Tooltip(
                 f"{z['name']}" + (" · изолирована" if is_iso else " · в ядре сети")
@@ -57,25 +73,25 @@ def build_map(
         for a, b, _dist in edges:
             folium.PolyLine(
                 locations=[(a["lat"], a["lon"]), (b["lat"], b["lon"])],
-                color="#6b8f71",
-                weight=1.5,
-                opacity=0.35,
-                dash_array="6 8",
+                color=COLOR_EDGE,
+                weight=1.4,
+                opacity=0.4,
+                dash_array="4 10",
             ).add_to(corridor_layer)
 
     for n in new_beds:
         folium.CircleMarker(
             location=(n["lat"], n["lon"]),
-            radius=10,
-            color="#1f4e3d",
+            radius=9,
+            color="#0F172A",
             fill=True,
-            fill_color="#f0c419",
+            fill_color=COLOR_NEW,
             fill_opacity=0.95,
             popup=folium.Popup(
-                f"<b>{n['name']}</b><br>{n.get('reason', '')}",
+                f"<b>{n.get('name', 'Цветник')}</b><br>{n.get('reason', '')}",
                 max_width=260,
             ),
-            tooltip=f"Новый цветник · {n['name']}",
+            tooltip=n.get("name", "Новый цветник"),
         ).add_to(new_layer)
 
     if show_candidates:
@@ -87,20 +103,20 @@ def build_map(
                 tooltip=f"{c['name']} · {c['priority']}",
                 popup=folium.Popup(
                     f"<b>{c['name']}</b><br>"
-                    f"Приоритет: {c['priority']}<br>"
+                    f"{c['priority']} приоритет<br>"
                     f"{c['reason']}<br>"
-                    f"Площадь: {c['area_m2']} м²",
+                    f"{c['area_m2']} м²",
                     max_width=280,
                 ),
                 icon=DivIcon(
-                    icon_size=(28, 28),
-                    icon_anchor=(14, 14),
+                    icon_size=(30, 30),
+                    icon_anchor=(15, 15),
                     html=(
-                        f'<div style="background:#1f4e3d;color:#f7f3e8;'
-                        f"border-radius:50%;width:28px;height:28px;"
+                        f'<div style="background:#0F766E;color:#F8FAFC;'
+                        f"border-radius:999px;width:28px;height:28px;"
                         f"display:flex;align-items:center;justify-content:center;"
-                        f'font:600 12px/1 Georgia,serif;border:2px solid #f0c419;">'
-                        f"{i}</div>"
+                        f"font:700 12px/1 'Segoe UI',sans-serif;"
+                        f'box-shadow:0 2px 8px rgba(15,23,42,.25);">{i}</div>'
                     ),
                 ),
             ).add_to(cand_layer)
@@ -112,5 +128,5 @@ def build_map(
     if show_candidates:
         cand_layer.add_to(m)
     new_layer.add_to(m)
-    folium.LayerControl(collapsed=False).add_to(m)
+    folium.LayerControl(collapsed=True).add_to(m)
     return m
