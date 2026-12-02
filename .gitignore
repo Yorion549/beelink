@@ -6,3 +6,5 @@ __pycache__/
 .DS_Store
 *.egg-info/
 .pytest_cache/
+data/_osm_tiles/
+data/_green_cache.pkl

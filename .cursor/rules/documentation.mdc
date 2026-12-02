@@ -1,0 +1,26 @@
+---
+description: Mandatory project documentation protocol for every agent (read first, update last)
+alwaysApply: true
+---
+
+# BeeLink: documentation protocol
+
+The user often clears context and switches agents. The docs are the only shared memory.
+
+## Start of every session
+1. Read `docs/STATUS.md` (current state, next steps, known issues).
+2. Read `docs/PROJECT.md` (spec, decisions) if the task touches product logic or UI.
+
+## End of every task (before the final reply)
+Update, in the same turn as the code change:
+- `docs/STATUS.md`: what is done / in progress / next; known bugs; how to run.
+- `docs/CHANGELOG.md`: append one dated entry (newest on top): what changed and why, files touched.
+- `docs/PROJECT.md`: only if a decision, scope, formula or data source changed.
+
+## Rules
+- Never leave code changes undocumented, even small ones.
+- Write facts, not intentions: "done" only if it was run/verified.
+- Keep entries short (bullets). Do not paste code into docs; link file paths.
+- If a decision is reversed, edit it in `docs/PROJECT.md` and note it in the changelog.
+- Language of docs: Russian.
+- Never store secrets (API keys) in docs.
