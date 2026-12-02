@@ -8,6 +8,7 @@ cd c:\dev\beelink
 .\.venv\Scripts\streamlit.exe run app.py
 ```
 Для команды: репозиторий публичный, инструкция `SHARE_FOR_TEAM.md` (clone, pip install, run, `git pull`).
+Хостинг: https://beelink-7xdby6uw6zvt9ckyjc85vd.streamlit.app/ (Streamlit Community Cloud, автодеплой из `main`, main file `app.py`, Python 3.12).
 Проверено: чистая установка из `requirements.txt` и запуск из клона GitHub.
 Открыть http://localhost:8501. Первый запуск считает кэш (~15 с), дальше быстро.
 Данные уже скачаны: `data/almaty_green.geojson` (7423 полигона зелени OSM).

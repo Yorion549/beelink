@@ -1,5 +1,14 @@
 # CHANGELOG (новые записи сверху)
 
+## 2026-12-02 (ночь): ссылка на хостинг в документации
+- Опубликован сайт на Streamlit Community Cloud: https://beelink-7xdby6uw6zvt9ckyjc85vd.streamlit.app/
+  (деплой из `main`, `app.py`, Python 3.12).
+- `README.md`: ссылка на сайт вверху, раздел «Открыть сайт» (что посмотреть), запуск локально отдельно,
+  раздел «Как устроен проект».
+- `SHARE_FOR_TEAM.md`: ссылка на сайт в начале.
+- `docs/STATUS.md`: ссылка на хостинг.
+- Файлы: `README.md`, `SHARE_FOR_TEAM.md`, `docs/STATUS.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-02 (поздний вечер): инструкция для команды
 - `SHARE_FOR_TEAM.md` переписан под коллег: клонирование с GitHub, установка, запуск, `git pull`,
   таблица типовых проблем.
