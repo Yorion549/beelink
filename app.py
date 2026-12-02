@@ -14,7 +14,6 @@ from src.map_render import build_base_map, build_dynamic_layer
 
 ROOT = Path(__file__).resolve().parent
 CACHE_PATH = ROOT / "data" / "_green_cache.pkl"
-KMAX = 10
 
 st.set_page_config(
     page_title="BeeLink",
@@ -23,50 +22,116 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
+KMAX = 10
+PANELS = ["Симуляция", "Участки", "Растения", "Слои"]
+
+defaults = {
+    "k": 0,
+    "threshold": 500,
+    "show_heat": True,
+    "show_contours": False,
+    "show_links": True,
+    "manual_beds": [],
+    "panel": "Симуляция",
+    "last_click_key": None,
+    "place_mode": True,
+}
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+# deep links for demo/testing: ?k=6&panel=Участки&t=500&contours=1&theme=dark
+if "qp_done" not in st.session_state:
+    st.session_state.qp_done = True
+    qp = st.query_params
+    if "k" in qp and qp["k"].isdigit():
+        st.session_state.k = min(int(qp["k"]), KMAX)
+    if qp.get("panel") in PANELS:
+        st.session_state.panel = qp["panel"]
+    if "t" in qp and qp["t"].isdigit():
+        st.session_state.threshold = int(qp["t"])
+    if qp.get("contours") == "1":
+        st.session_state.show_contours = True
+    if "theme_choice" not in st.session_state:
+        st.session_state.theme_choice = "Тёмная" if qp.get("theme") == "dark" else "Светлая"
+if "theme_choice" not in st.session_state:
+    st.session_state.theme_choice = "Светлая"
+
+dark = st.session_state.theme_choice == "Тёмная"
+
+
+def theme_css(dark: bool) -> str:
+    if dark:
+        palette = """
+  --ink: #E7EEF5; --muted: #93A4B8; --line: #2A3A4A; --panel: #121A22;
+  --bg: #0B1117; --card: #1A2632; --card-text: #D5E0EC; --meta: #A8B8C9;
+  --accent: #2DD4BF; --accent-hover: #5EEAD4; --accent-soft: #134E4A; --tag: #99F6E4;
+  --on-accent: #042F2E; --field: #15202B; --field-hover: #1E2C3A;
+"""
+    else:
+        palette = """
+  --ink: #0B1220; --muted: #64748B; --line: #E2E8F0; --panel: #FFFFFF;
+  --bg: #F4F6F8; --card: #F8FAFC; --card-text: #334155; --meta: #475569;
+  --accent: #0F766E; --accent-hover: #0D9488; --accent-soft: #CCFBF1; --tag: #115E59;
+  --on-accent: #F8FAFC; --field: #FFFFFF; --field-hover: #F8FAFC;
+"""
+    return f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;650;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
 
-:root {
-  --ink: #0B1220; --muted: #64748B; --line: #E2E8F0; --panel: #FFFFFF;
-  --bg: #F4F6F8; --accent: #0F766E; --accent-soft: #CCFBF1;
-}
-html, body, [class*="css"], .stApp { font-family: "IBM Plex Sans", "Segoe UI", sans-serif; color: var(--ink); }
-[data-testid="stAppViewContainer"], [data-testid="stHeader"], .stApp { background: var(--bg) !important; color: var(--ink) !important; }
-section[data-testid="stSidebar"] { width: 310px !important; min-width: 310px !important; }
-[data-testid="stSidebar"] { background: var(--panel) !important; border-right: 1px solid var(--line); }
-[data-testid="stSidebar"] > div:first-child { width: 310px !important; }
-[data-testid="stSidebar"] * { color: var(--ink) !important; }
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: var(--muted) !important; }
-.block-container { padding: 0.55rem 1rem 0.8rem 1rem !important; max-width: 100% !important; }
-h1, h2, h3, .brand { font-family: Outfit, "Segoe UI", sans-serif !important; letter-spacing: -0.03em; color: var(--ink) !important; }
-div[data-testid="stMetricValue"] { font-family: Outfit, sans-serif !important; font-weight: 700; color: var(--ink) !important; }
-div[data-testid="stMetricLabel"] { color: var(--muted) !important; }
-.topbar { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.2rem; }
-.topbar .brand { font-size: 1.5rem; font-weight: 700; margin: 0; }
-.topbar .tag { font-size: 0.78rem; background: var(--accent-soft); color: #115E59; padding: 0.18rem 0.55rem; border-radius: 999px; font-weight: 600; }
-.panel-card { background: #F8FAFC; border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 0.95rem; margin: 0.55rem 0; }
-.panel-card h4 { margin: 0.35rem 0; font-size: 1rem; color: var(--ink); }
-.panel-card p { margin: 0.25rem 0; font-size: 0.92rem; color: #334155; }
-.prio { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px; color: #fff; }
-.prio.high { background: #DC2626; } .prio.mid { background: #F59E0B; } .prio.low { background: #2563EB; }
-.plant-row { border-top: 1px solid var(--line); padding: 0.65rem 0; }
-.plant-row:first-child { border-top: none; padding-top: 0; }
-.plant-row .lat { color: var(--muted); font-size: 0.85rem; }
-.plant-row .meta { color: #475569; font-size: 0.86rem; margin-top: 0.2rem; }
-.legend-row { display:flex; align-items:center; gap:.5rem; margin:.25rem 0; font-size:.9rem; }
-.legend-dot { width:14px; height:14px; border-radius:999px; display:inline-block; }
-.legend-bar { height:10px; border-radius:6px; background:linear-gradient(90deg,#e8f5e9,#a5d6a7,#4caf50,#1b8a3e,#0b4f2a); margin:.35rem 0 .15rem; }
-iframe { border-radius: 14px; border: 1px solid var(--line) !important; }
-#MainMenu { visibility: hidden; } footer { visibility: hidden; }
-header[data-testid="stHeader"] { background: transparent; }
-.stButton > button { background: var(--accent) !important; color: #F8FAFC !important; border: none !important; border-radius: 10px !important; font-weight: 600 !important; }
-.stButton > button:hover { background: #0D9488 !important; color: #F8FAFC !important; }
+:root {{ {palette} }}
+html, body, [class*="css"], .stApp {{ font-family: "IBM Plex Sans", "Segoe UI", sans-serif; color: var(--ink); }}
+[data-testid="stAppViewContainer"], [data-testid="stHeader"], .stApp {{ background: var(--bg) !important; color: var(--ink) !important; }}
+section[data-testid="stSidebar"] {{ width: 310px !important; min-width: 310px !important; background: var(--panel) !important; color: var(--ink) !important; border-right: 1px solid var(--line); }}
+[data-testid="stSidebar"] {{ background: var(--panel) !important; color: var(--ink) !important; }}
+[data-testid="stSidebar"] > div:first-child {{ width: 310px !important; }}
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
+[data-testid="stWidgetLabel"] p, [data-testid="stWidgetLabel"] label,
+[data-testid="stRadio"] label p, [data-testid="stToggle"] label p {{ color: var(--ink) !important; }}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{ color: var(--muted) !important; }}
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] p {{ color: var(--ink); }}
+.block-container {{ padding: 0.55rem 1rem 0.8rem 1rem !important; max-width: 100% !important; }}
+h1, h2, h3, .brand {{ font-family: Outfit, "Segoe UI", sans-serif !important; letter-spacing: -0.03em; color: var(--ink) !important; }}
+div[data-testid="stMetricValue"] {{ font-family: Outfit, sans-serif !important; font-weight: 700; color: var(--ink) !important; }}
+div[data-testid="stMetricLabel"] p, div[data-testid="stMetricLabel"] {{ color: var(--muted) !important; }}
+hr, [data-testid="stDivider"] {{ border-color: var(--line) !important; }}
+.topbar {{ display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.2rem; flex-wrap: wrap; }}
+.topbar .brand {{ font-size: 1.5rem; font-weight: 700; margin: 0; }}
+.topbar .tag {{ font-size: 0.78rem; background: var(--accent-soft); color: var(--tag); padding: 0.18rem 0.55rem; border-radius: 999px; font-weight: 600; }}
+.panel-card {{ background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 0.95rem; margin: 0.55rem 0; }}
+.panel-card h4 {{ margin: 0.35rem 0; font-size: 1rem; color: var(--ink); }}
+.panel-card p {{ margin: 0.25rem 0; font-size: 0.92rem; color: var(--card-text); }}
+.prio {{ display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px; color: #fff !important; }}
+.prio.high {{ background: #DC2626; }} .prio.mid {{ background: #F59E0B; color: #1C1917 !important; }} .prio.low {{ background: #2563EB; }}
+.plant-row {{ border-top: 1px solid var(--line); padding: 0.65rem 0; }}
+.plant-row:first-child {{ border-top: none; padding-top: 0; }}
+.plant-row .lat, .muted {{ color: var(--muted); font-size: 0.85rem; }}
+.plant-row .meta {{ color: var(--meta); font-size: 0.86rem; margin-top: 0.2rem; }}
+.legend-row {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0; font-size:.9rem; color: var(--ink); }}
+.legend-dot {{ width:14px; height:14px; border-radius:999px; display:inline-block; }}
+.legend-scale {{ display:flex; justify-content:space-between; font-size:.78rem; color: var(--muted); }}
+.legend-bar {{ height:10px; border-radius:6px; background:linear-gradient(90deg,#e8f5e9,#a5d6a7,#4caf50,#1b8a3e,#0b4f2a); margin:.35rem 0 .15rem; }}
+.place-banner {{ background: var(--accent-soft); color: var(--tag); border-radius: 10px; padding: 0.45rem 0.75rem; font-size: 0.88rem; font-weight: 600; margin: 0.15rem 0 0.45rem; }}
+.bed-line {{ color: var(--ink); font-size: 0.88rem; padding-top: 0.35rem; }}
+iframe {{ border-radius: 14px; border: 1px solid var(--line) !important; }}
+#MainMenu {{ visibility: hidden; }} footer {{ visibility: hidden; }}
+header[data-testid="stHeader"] {{ background: transparent; }}
+button[data-testid="stBaseButton-primary"] {{ background: var(--accent) !important; color: var(--on-accent) !important; border: none !important; border-radius: 10px !important; font-weight: 600 !important; }}
+button[data-testid="stBaseButton-primary"]:hover {{ background: var(--accent-hover) !important; color: var(--on-accent) !important; }}
+button[data-testid="stBaseButton-secondary"] {{ background: var(--field) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; }}
+div[data-baseweb="select"] > div {{ background: var(--field) !important; border-color: var(--line) !important; color: var(--ink) !important; }}
+div[data-baseweb="select"] span, div[data-baseweb="select"] svg {{ color: var(--ink) !important; fill: var(--ink) !important; }}
+div[data-baseweb="popover"], ul[role="listbox"], li[role="option"] {{ background: var(--panel) !important; color: var(--ink) !important; }}
+li[role="option"]:hover, li[aria-selected="true"] {{ background: var(--field-hover) !important; }}
+[data-testid="stSlider"] [data-testid="stTickBarMin"], [data-testid="stSlider"] [data-testid="stTickBarMax"] {{ color: var(--muted) !important; }}
+[data-testid="stButtonGroup"] button {{ background: var(--field) !important; color: var(--ink) !important; border-color: var(--line) !important; }}
+[data-testid="stButtonGroup"] button[aria-checked="true"], [data-testid="stButtonGroup"] button[aria-pressed="true"] {{ background: var(--accent) !important; color: var(--on-accent) !important; border-color: var(--accent) !important; }}
+[data-testid="stAlert"] {{ background: var(--card) !important; color: var(--ink) !important; }}
 </style>
-""",
-    unsafe_allow_html=True,
-)
+"""
+
+
+st.markdown(theme_css(dark), unsafe_allow_html=True)
 
 
 # ---------------- data ----------------
@@ -108,12 +173,15 @@ def get_contours() -> list:
     ]
 
 
-def make_base_map(show_heat: bool, show_contours: bool):
+def make_base_map(show_heat: bool, show_contours: bool, dark_map: bool):
     # NOTE: never cache the folium.Map object itself: st_folium mutates it.
     # Rebuilding each run is fine: streamlit-folium hashes the normalized JS,
     # so identical content => no remount => no flicker.
     return build_base_map(
-        get_green().heat, get_contours() if show_contours else None, show_heat
+        get_green().heat,
+        get_contours() if show_contours else None,
+        show_heat,
+        dark=dark_map,
     )
 
 @st.cache_data(show_spinner=False)
@@ -128,35 +196,6 @@ if green is None:
     st.stop()
 
 plants_list = get_plants()
-
-defaults = {
-    "k": 0,
-    "threshold": 500,
-    "show_heat": True,
-    "show_contours": False,
-    "show_links": True,
-    "manual_beds": [],
-    "panel": "Симуляция",
-    "last_click_key": None,
-}
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
-# deep links for demo/testing: ?k=6&panel=Участки&t=500&contours=1
-if "qp_done" not in st.session_state:
-    st.session_state.qp_done = True
-    qp = st.query_params
-    if "k" in qp and qp["k"].isdigit():
-        st.session_state.k = min(int(qp["k"]), KMAX)
-    if qp.get("panel") in ("Симуляция", "Участки", "Растения", "Слои"):
-        st.session_state.panel = qp["panel"]
-    if "t" in qp and qp["t"].isdigit():
-        st.session_state.threshold = int(qp["t"])
-    if qp.get("contours") == "1":
-        st.session_state.show_contours = True
-
-PANELS = ["Симуляция", "Участки", "Растения", "Слои"]
 
 
 def prio_of(i: int) -> tuple[str, str]:
@@ -179,6 +218,14 @@ def ha(m2: float) -> str:
 with st.sidebar:
     st.markdown("## BeeLink")
     st.caption("Алматы · коридоры для опылителей")
+    st.segmented_control(
+        "Тема",
+        ["Светлая", "Тёмная"],
+        key="theme_choice",
+        required=True,
+        label_visibility="visible",
+        width="stretch",
+    )
     panel = st.radio(
         "Панель", PANELS, index=PANELS.index(st.session_state.panel), label_visibility="collapsed"
     )
@@ -240,13 +287,31 @@ with st.sidebar:
             st.caption("Окончательный подбор зависит от почвы, освещения и рекомендаций специалистов.")
         st.divider()
         st.markdown("**Свой цветник**")
-        st.caption("Кликните по карте — точка попадёт в симуляцию.")
-        if st.session_state.manual_beds:
-            st.write(f"Вручную: **{len(st.session_state.manual_beds)}**")
-            if st.button("Очистить ручные точки"):
+        st.toggle("Ставить кликом по карте", key="place_mode")
+        st.caption("Клик по пустому месту карты добавляет точку в симуляцию. Клик по номеру открывает рекомендацию.")
+        beds = st.session_state.manual_beds
+        if beds:
+            st.write(f"Вручную: **{len(beds)}**")
+            if any(not touch for touch in model.links_for(beds)):
+                st.caption(
+                    "Точка дальше порога перелёта от зелёных массивов на Score не влияет. "
+                    "Поставьте её ближе к разрыву между парками."
+                )
+            for i, bed in enumerate(beds):
+                bed_id = bed.get("id") or f"{bed['lat']:.5f}:{bed['lon']:.5f}:{i}"
+                left, right = st.columns([4, 1])
+                left.markdown(
+                    f'<div class="bed-line">#{i + 1} · {bed["lat"]:.4f}, {bed["lon"]:.4f}</div>',
+                    unsafe_allow_html=True,
+                )
+                if right.button("✕", key=f"del_bed_{bed_id}", help="Удалить эту точку", type="secondary"):
+                    st.session_state.manual_beds.pop(i)
+                    st.rerun()
+            if st.button("Очистить ручные точки", type="secondary"):
                 st.session_state.manual_beds = []
-                st.session_state.last_click_key = None
                 st.rerun()
+        elif st.session_state.place_mode:
+            st.caption("Пока нет своих точек.")
 
     elif panel == "Растения":
         st.markdown("**Каталог**")
@@ -256,9 +321,9 @@ with st.sidebar:
                 f"""
 <div class="panel-card">
   <h4>{pl["name_ru"]}</h4>
-  <p style="color:#64748B;margin:0;">{pl["name_lat"]}</p>
+  <p class="muted">{pl["name_lat"]}</p>
   <p>{pl["role"]}</p>
-  <p style="color:#64748B;font-size:0.86rem;">Цветение: {pl["bloom"]}. {pl["notes"]}</p>
+  <p class="muted">Цветение: {pl["bloom"]}. {pl["notes"]}</p>
 </div>
 """,
                 unsafe_allow_html=True,
@@ -277,8 +342,8 @@ with st.sidebar:
         st.divider()
         st.markdown("**Легенда**")
         st.markdown(
-            '<div class="legend-bar"></div><div style="display:flex;justify-content:space-between;'
-            'font-size:.78rem;color:#64748B;"><span>мало зелени</span><span>много</span></div>',
+            '<div class="legend-bar"></div>'
+            '<div class="legend-scale"><span>мало зелени</span><span>много</span></div>',
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -331,28 +396,50 @@ c2.metric(
 c3.metric("Новые цветники", f"{len(picks) + len(manual)}")
 c4.metric("Доп. площадь", f"{extra_area} м²")
 
-base_map = make_base_map(st.session_state.show_heat, st.session_state.show_contours)
-dyn = build_dynamic_layer(picks, manual, bridge_lines)
+placing = st.session_state.panel == "Участки" and st.session_state.place_mode
+if placing:
+    st.markdown(
+        '<div class="place-banner">Режим постановки: кликните по карте, чтобы добавить свой цветник.</div>',
+        unsafe_allow_html=True,
+    )
 
+base_map = make_base_map(st.session_state.show_heat, st.session_state.show_contours, dark)
+dyn = build_dynamic_layer(picks, manual, bridge_lines, dark=dark)
+
+# returned_objects is stored inside the Leaflet iframe only on first create.
+# Always ask for clicks: the default panel used to pass [] and clicks were dropped.
+# Key includes the theme so switching light/dark rebuilds the basemap once.
 map_state = st_folium(
     base_map,
-    key=f"map_{st.session_state.show_heat}_{st.session_state.show_contours}",
+    key=f"map3_{int(dark)}_{st.session_state.show_heat}_{st.session_state.show_contours}",
     feature_group_to_add=dyn,
     width=None,
     height=720,
     use_container_width=True,
-    returned_objects=["last_clicked"] if st.session_state.panel == "Участки" else [],
+    returned_objects=["last_clicked", "last_object_clicked", "last_object_clicked_tooltip"],
 )
 
-if st.session_state.panel == "Участки" and map_state and map_state.get("last_clicked"):
+
+def _on_marker(lat: float, lon: float, state: dict) -> bool:
+    """True when this click hit a recommendation / manual pin, not empty map."""
+    tip = (state.get("last_object_clicked_tooltip") or "").lower()
+    obj = state.get("last_object_clicked") or {}
+    olat, olon = obj.get("lat"), obj.get("lng")
+    if olat is None or olon is None or "цветник" not in tip:
+        return False
+    return abs(olat - lat) < 1e-4 and abs(olon - lon) < 1e-4
+
+
+if map_state and map_state.get("last_clicked"):
     click = map_state["last_clicked"]
     lat, lon = click.get("lat"), click.get("lng")
     if lat is not None and lon is not None:
         click_key = f"{lat:.5f}:{lon:.5f}"
         if click_key != st.session_state.last_click_key:
             st.session_state.last_click_key = click_key
-            st.session_state.manual_beds.append({"lat": lat, "lon": lon})
-            st.rerun()
+            if placing and not _on_marker(lat, lon, map_state):
+                st.session_state.manual_beds.append({"lat": lat, "lon": lon, "id": click_key})
+                st.rerun()
 
 st.caption(
     f"Связность — доля зелёных массивов (от 1 га) в крупнейшей связной группе "
