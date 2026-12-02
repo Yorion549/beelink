@@ -6,13 +6,17 @@
 
 ## Запуск (Windows)
 
+Пошаговая инструкция для команды: [SHARE_FOR_TEAM.md](SHARE_FOR_TEAM.md).
+
 ```powershell
-cd c:\dev\beelink
+git clone https://github.com/Yorion549/beelink.git
+cd beelink
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-streamlit run app.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\streamlit.exe run app.py
 ```
+
+Открыть http://localhost:8501.
 
 Данные (`data/almaty_green.geojson`) уже в репозитории. Перекачать: `python -u -m src.osm_fetch`
 (долго, Overpass нестабилен).

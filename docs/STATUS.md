@@ -7,6 +7,8 @@
 cd c:\dev\beelink
 .\.venv\Scripts\streamlit.exe run app.py
 ```
+Для команды: репозиторий публичный, инструкция `SHARE_FOR_TEAM.md` (clone, pip install, run, `git pull`).
+Проверено: чистая установка из `requirements.txt` и запуск из клона GitHub.
 Открыть http://localhost:8501. Первый запуск считает кэш (~15 с), дальше быстро.
 Данные уже скачаны: `data/almaty_green.geojson` (7423 полигона зелени OSM).
 Перекачать (долго, 25–40 мин, Overpass перегружен): `.\.venv\Scripts\python.exe -u -m src.osm_fetch`
